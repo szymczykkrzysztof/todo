@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useReducer} from "react";
 import {getSubHeading} from "./utils/getSubheading.ts";
 import Form from "./components/Form/Form.tsx";
 import {TodoItem} from "./components/TodoItem/TodoItem.tsx";
@@ -11,35 +11,77 @@ interface Todo {
     id: number;
 }
 
+interface AppState {
+    todos: Todo[];
+    isFormShown: boolean;
+}
+
+type Action =
+    | { type: "delete"; id: number }
+    | { type: "finish"; id: number }
+    | { type: "add"; name: string }
+    | { type: "toggleForm"; show: boolean };
+
+function todosReducer(state: AppState, action: Action): AppState {
+    switch (action.type) {
+        case "delete":
+            return {
+                ...state,
+                todos: state.todos.filter((todo) => todo.id !== action.id)
+            };
+        case "finish":
+            return {
+                ...state,
+                todos: state.todos.map((todo) => {
+                    if (todo.id !== action.id) {
+                        return todo;
+                    }
+                    return {
+                        ...todo, done: true
+                    }
+                })
+            };
+        case "add": {
+            const nextId = state.todos.length > 0 ? (state.todos.at(-1)?.id ?? 0) + 1 : 1;
+            return {
+                ...state,
+                todos: [
+                    ...state.todos,
+                    {name: action.name, done: false, id: nextId}
+                ]
+            };
+        }
+        case "toggleForm":
+            return {
+                ...state,
+                isFormShown: action.show
+            };
+        default:
+            return state;
+    }
+}
+
 function App() {
-    const [todos, setTodos] = useState<Todo[]>([
-        {name: 'Wyrzucic smieci', done: false, id: 1},
-        {name: 'Wyprowadzic psa', done: true, id: 2}
-    ])
-    const [isFormShown, setIsFormShown] = useState(false)
+    const [{todos, isFormShown}, dispatch] = useReducer(todosReducer, {
+        todos: [
+            {name: 'Wyrzucic smieci', done: false, id: 1},
+            {name: 'Wyprowadzic psa', done: true, id: 2}
+        ],
+        isFormShown: false
+    });
+
     const onFormSubmit = (newTodoName: string) => {
-        setIsFormShown(false)
-        setTodos((prevTodos) => {
-            const nextId = prevTodos.length > 0 ? (prevTodos.at(-1)?.id ?? 0) + 1 : 1;
-            return [
-                ...prevTodos, {name: newTodoName, done: false, id: nextId}
-            ];
-        })
+        dispatch({type: "add", name: newTodoName});
+        dispatch({type: "toggleForm", show: false});
     }
+
     const handleOnDoneButtonClick = (id: number) => {
-        setTodos((prevTodos) =>
-            prevTodos.map((todo) => {
-                if (todo.id !== id) {
-                    return todo
-                }
-                return {
-                    ...todo, done: true
-                };
-            })
-        )
+        dispatch({type: "finish", id});
     }
-    const handleOnDeleteButtonClick = (id: number) =>
-        setTodos((prevTodos) => prevTodos.filter((todo) => todo.id !== id))
+
+    const handleOnDeleteButtonClick = (id: number) => {
+        dispatch({type: "delete", id});
+    }
 
 
     return (
@@ -51,7 +93,7 @@ function App() {
                 </div>
 
                 {!isFormShown && <button onClick={() => {
-                    setIsFormShown(true)
+                    dispatch({type: "toggleForm", show: true})
                 }} className={styles.button}>+
                 </button>}
             </header>
@@ -59,8 +101,8 @@ function App() {
             <ul>
                 {todos.map(({id, name, done}) => (
                     <TodoItem key={id} name={name} done={done}
-                              onDeleteButtonClick={handleOnDeleteButtonClick.bind(null, id)}
-                              onDoneButtonClick={handleOnDoneButtonClick.bind(null, id)}/>
+                              onDeleteButtonClick={() => handleOnDeleteButtonClick(id)}
+                              onDoneButtonClick={() => handleOnDoneButtonClick(id)}/>
                 ))}
             </ul>
         </div>
